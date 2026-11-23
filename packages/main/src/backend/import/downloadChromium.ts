@@ -7,9 +7,30 @@ import {
   resolveBuildId,
   uninstall,
 } from '@puppeteer/browsers';
-import { existsSync } from 'fs';
+import { accessSync, constants, existsSync } from 'fs';
 import os from 'os';
 import logger from '/@/logging/logger';
+import { isLinuxArm64 } from '/@/platform';
+
+// Native distro Chromium binaries, preferring the real binary over wrapper scripts.
+const SYSTEM_CHROMIUM_CANDIDATES = [
+  '/usr/lib/chromium/chromium',
+  '/usr/lib/chromium-browser/chromium-browser',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/snap/bin/chromium',
+];
+
+function findSystemChromium(): string | undefined {
+  return SYSTEM_CHROMIUM_CANDIDATES.find((candidate) => {
+    try {
+      accessSync(candidate, constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
 
 type PuppeteerProgressCallback = (downloadBytes: number, totalBytes: number) => void;
 type PercentCallback = (percent: number) => void;
@@ -42,6 +63,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 let pending: Promise<string> | null = null;
 
 export default function downloadChromium(installPath: string, onProgress?: PercentCallback): Promise<string> {
+  // @puppeteer/browsers reports every Linux machine as x86-64 and there are no official
+  // linux-arm64 Chrome or Chromium builds, so a download would produce a binary that cannot run.
+  if (isLinuxArm64) {
+    const systemChromium = findSystemChromium();
+    if (systemChromium) {
+      logger.log('Using system Chromium on linux-arm64 at', systemChromium);
+      return Promise.resolve(systemChromium);
+    }
+    return Promise.reject(
+      new Error(
+        'No Chromium found for linux-arm64. Install it (e.g. `sudo apt install chromium`) ' +
+          'or set the Chromium path in the general settings.',
+      ),
+    );
+  }
+
   pending ??= getChrome(installPath, onProgress).finally(() => {
     pending = null;
   });

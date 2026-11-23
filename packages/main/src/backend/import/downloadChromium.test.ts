@@ -16,6 +16,10 @@ vi.mock('fs', () => ({ existsSync: vi.fn(() => true) }));
 
 vi.mock('/@/logging/logger', () => ({ default: { log: vi.fn(), warn: vi.fn() } }));
 
+// These cover the download path; linux-arm64 uses the system Chromium instead
+// (downloadChromium.arm64.test.ts), so pin the platform for runs on an arm64 host.
+vi.mock('/@/platform', () => ({ isLinuxArm64: false }));
+
 const INSTALL_PATH = '/user-data';
 
 function installedBrowser(browser: Browser, buildId: string) {
