@@ -5,6 +5,7 @@ import { registerHandlers } from './handlers';
 import './security-restrictions';
 import { restoreOrCreateWindow } from '/@/mainWindow';
 import { logAppEvent } from './logging/operationLogger';
+import { isLinuxArm64 } from './platform';
 import { scrapeAndUpdateOutputVendors } from './backend';
 import { getConfig } from './backend/configManager/configManager';
 import { BudgetTrackingEventEmitter } from './backend/eventEmitters/EventEmitter';
@@ -116,7 +117,12 @@ app
  * if you compile production app without publishing it to distribution server.
  * Like `yarn compile` does. It's ok 😅
  */
-if (import.meta.env.PROD && !isCliScrape) {
+// No release artifacts are published for linux-arm64, so the check would always 404.
+if (import.meta.env.PROD && !isCliScrape && isLinuxArm64) {
+  logAppEvent('UPDATE_CHECK_SKIPPED', { reason: 'no_release_for_linux_arm64' });
+}
+
+if (import.meta.env.PROD && !isCliScrape && !isLinuxArm64) {
   app
     .whenReady()
     .then(async () => {
